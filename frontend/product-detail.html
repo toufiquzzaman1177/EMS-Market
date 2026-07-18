@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Details — Zaman Market</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">Zaman <span>MARKET</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="products.html" class="active">Shop</a></li>
+      <li><a href="orders.html">Orders</a></li>
+    </ul>
+    <div class="nav-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input type="text" id="navSearchInput" placeholder="Search products…">
+    </div>
+    <div class="nav-actions">
+      <a href="cart.html" class="icon-btn" aria-label="Cart">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+        <span class="cart-badge" id="cartBadge" style="display:none">0</span>
+      </a>
+      <div id="navAuthArea"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-head" style="padding-top:28px;">
+    <span class="crumbs" id="crumbs">Home / Shop / Product</span>
+  </div>
+
+  <div class="pd-layout" id="pdContent">
+    <div class="skeleton" style="aspect-ratio:1/1;border-radius:10px;"></div>
+    <div>
+      <div class="skeleton" style="height:20px;width:120px;margin-bottom:16px;"></div>
+      <div class="skeleton" style="height:40px;width:80%;margin-bottom:20px;"></div>
+      <div class="skeleton" style="height:60px;width:200px;"></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom">
+      <span>© 2026 Zaman Market. All rights reserved.</span>
+      <span>Built with Spring Boot · PostgreSQL</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+  document.getElementById("navSearchInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.value.trim()) {
+      window.location.href = "products.html?search=" + encodeURIComponent(e.target.value.trim());
+    }
+  });
+
+  const productId = new URLSearchParams(window.location.search).get("id");
+  let currentProduct = null;
+
+  async function loadProduct() {
+    if (!productId) { window.location.href = "products.html"; return; }
+    try {
+      const p = await api(`/products/${productId}`);
+      currentProduct = p;
+      renderProduct(p);
+    } catch (e) {
+      document.getElementById("pdContent").innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><h3>Product not found</h3><p>${e.message}</p></div>`;
+    }
+  }
+
+  function renderProduct(p) {
+    const price = effectivePrice(p);
+    const hasDiscount = p.specialPrice != null && p.specialPrice < p.price;
+    document.title = p.productName + " — Zaman Market";
+    document.getElementById("crumbs").innerHTML = `<a href="index.html">Home</a> / <a href="products.html">Shop</a> / ${p.productName}`;
+
+    document.getElementById("pdContent").innerHTML = `
+      <div class="pd-gallery">
+        <img src="${p.image || 'https://placehold.co/700x700/F1ECE1/5C574C?text=' + encodeURIComponent(p.productName)}" alt="${p.productName}" onerror="this.src='https://placehold.co/700x700/F1ECE1/5C574C?text=Zaman'">
+      </div>
+      <div>
+        <span class="pd-cat">${p.category ? p.category.categoryName : ''}</span>
+        <h1 class="pd-title">${p.productName}</h1>
+        <div class="pd-price-row">
+          <span class="pd-price">${formatPrice(price)}</span>
+          ${hasDiscount ? `<span class="pd-price-old">${formatPrice(p.price)}</span>` : ""}
+        </div>
+        <p class="pd-desc">${p.description || "No description available for this product yet."}</p>
+
+        <div class="pd-qty-row">
+          <div class="qty-control">
+            <button onclick="changeQty(-1)">−</button>
+            <span id="qtyVal">1</span>
+            <button onclick="changeQty(1)">+</button>
+          </div>
+          <span class="stock-tag ${p.quantity < 5 ? 'low' : ''}">${p.quantity > 0 ? p.quantity + ' in stock' : 'Out of stock'}</span>
+        </div>
+
+        <div class="pd-actions">
+          <button class="btn btn-primary" id="addToCartBtn" ${p.quantity <= 0 ? 'disabled' : ''} onclick="addToCart()">Add to Cart</button>
+          <button class="btn btn-outline" ${p.quantity <= 0 ? 'disabled' : ''} onclick="buyNow()">Buy Now</button>
+        </div>
+
+        <div class="pd-meta-list">
+          <div class="row"><span>Product ID</span><span>#${p.productId}</span></div>
+          <div class="row"><span>Category</span><span>${p.category ? p.category.categoryName : '—'}</span></div>
+          <div class="row"><span>Availability</span><span>${p.quantity > 0 ? 'In Stock' : 'Out of Stock'}</span></div>
+        </div>
+      </div>
+    `;
+  }
+
+  let qty = 1;
+  function changeQty(delta) {
+    qty = Math.max(1, Math.min(currentProduct.quantity, qty + delta));
+    document.getElementById("qtyVal").textContent = qty;
+  }
+
+  async function addToCart(silent) {
+    if (!Session.isLoggedIn()) { window.location.href = "login.html"; return; }
+    try {
+      await api("/cart/add", { method: "POST", body: JSON.stringify({ productId: Number(productId), quantity: qty }) });
+      if (!silent) showToast("কার্টে যোগ করা হয়েছে ✓");
+      refreshNavState();
+    } catch (e) {
+      showToast(e.message, true);
+      throw e;
+    }
+  }
+
+  async function buyNow() {
+    try {
+      await addToCart(true);
+      window.location.href = "cart.html";
+    } catch (e) { /* handled */ }
+  }
+
+  loadProduct();
+</script>
+</body>
+</html>

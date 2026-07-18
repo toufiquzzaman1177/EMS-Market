@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Panel — Zaman Market</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">Zaman <span>MARKET</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="products.html">Shop</a></li>
+      <li><a href="orders.html">Orders</a></li>
+      <li><a href="admin.html" class="active">Admin</a></li>
+    </ul>
+    <div class="nav-actions">
+      <a href="cart.html" class="icon-btn" aria-label="Cart">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+        <span class="cart-badge" id="cartBadge" style="display:none">0</span>
+      </a>
+      <div id="navAuthArea"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="container admin-shell">
+  <section class="page-head">
+    <div class="crumbs">CONTROL CENTER / DASHBOARD</div>
+    <h1>Admin Control Panel</h1>
+    <p>Manage products, categories, and incoming orders from one polished workspace.</p>
+  </section>
+
+  <div class="admin-access" id="adminAccessHint"></div>
+
+  <div id="adminDashboard" style="display:none;">
+    <div class="admin-stats">
+      <div class="stat-card">
+        <span class="stat-label">Products</span>
+        <strong id="productCount">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Categories</span>
+        <strong id="categoryCount">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Orders</span>
+        <strong id="orderCount">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Revenue</span>
+        <strong id="revenueCount">৳0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Low Stock</span>
+        <strong id="lowStockCount">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Inventory Value</span>
+        <strong id="inventoryValue">৳0</strong>
+      </div>
+    </div>
+
+    <div class="admin-grid">
+      <section class="admin-card">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Catalog</span>
+            <h3>Product Editor</h3>
+          </div>
+        </div>
+
+        <div class="form-error" id="productFormError"></div>
+        <div class="form-success" id="productFormSuccess"></div>
+
+        <form id="productForm">
+          <div class="field">
+            <label>Product Name</label>
+            <input type="text" name="productName" required>
+          </div>
+          <div class="field">
+            <label>Description</label>
+            <textarea name="description" rows="3"></textarea>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Price</label>
+              <input type="number" name="price" step="0.01" required>
+            </div>
+            <div class="field">
+              <label>Special Price</label>
+              <input type="number" name="specialPrice" step="0.01">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>Discount (%)</label>
+              <input type="number" name="discount" step="0.01" value="0">
+            </div>
+            <div class="field">
+              <label>Stock</label>
+              <input type="number" name="quantity" min="0" value="0">
+            </div>
+          </div>
+          <div class="field">
+            <label>Image</label>
+            <input type="url" name="image" placeholder="https://example.com/image.jpg">
+            <div style="margin-top:8px;">
+              <input type="file" id="imageFile" accept="image/*">
+            </div>
+            <div id="imagePreview" style="margin-top:8px; display:none;"></div>
+          </div>
+          <div class="field">
+            <label>Category</label>
+            <select name="categoryId" required id="categorySelect"></select>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" id="productSubmitBtn">Create Product</button>
+        </form>
+      </section>
+
+      <section class="admin-card">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Structure</span>
+            <h3>Category Manager</h3>
+          </div>
+        </div>
+
+        <div class="form-error" id="categoryFormError"></div>
+        <div class="form-success" id="categoryFormSuccess"></div>
+
+        <form id="categoryForm">
+          <div class="field">
+            <label>Category Name</label>
+            <input type="text" name="categoryName" placeholder="e.g. Smart Home" required>
+          </div>
+          <button type="submit" class="btn btn-brass btn-block">Add Category</button>
+        </form>
+
+        <div class="category-list" id="categoryList"></div>
+      </section>
+    </div>
+
+    <div class="admin-grid">
+      <section class="admin-card">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Inventory</span>
+            <h3>Products</h3>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="productTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-card">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow">Orders</span>
+            <h3>Recent Orders</h3>
+          </div>
+        </div>
+        <div id="orderList"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script src="js/app.js"></script>
+<script>
+  const state = { editingProductId: null, editingCategoryId: null, categories: [], products: [], orders: [] };
+
+  function hasAdminAccess() {
+    const roles = (Session.getUser()?.roles || []).map(role => String(role).toUpperCase());
+    return roles.includes("ROLE_ADMIN") || roles.includes("ROLE_SELLER");
+  }
+
+  function showAdminNotice(message, isError = false) {
+    const hint = document.getElementById("adminAccessHint");
+    hint.textContent = message;
+    hint.className = isError ? "admin-access error" : "admin-access";
+  }
+
+  function resetProductForm() {
+    document.getElementById("productForm").reset();
+    document.querySelector("input[name='discount']").value = 0;
+    document.querySelector("input[name='quantity']").value = 0;
+    state.editingProductId = null;
+    document.getElementById("productSubmitBtn").textContent = "Create Product";
+  }
+
+  function resetCategoryForm() {
+    document.getElementById("categoryForm").reset();
+    state.editingCategoryId = null;
+    document.querySelector("#categoryForm button").textContent = "Add Category";
+  }
+
+  function setCategoryForm(category) {
+    const form = document.getElementById("categoryForm");
+    form.categoryName.value = category.categoryName || "";
+    state.editingCategoryId = category.categoryId;
+    document.querySelector("#categoryForm button").textContent = "Update Category";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function setProductForm(product) {
+    const form = document.getElementById("productForm");
+    form.productName.value = product.productName || "";
+    form.description.value = product.description || "";
+    form.price.value = product.price ?? "";
+    form.specialPrice.value = product.specialPrice ?? "";
+    form.discount.value = product.discount ?? 0;
+    form.quantity.value = product.quantity ?? 0;
+    form.image.value = product.image || "";
+    form.categoryId.value = product.category?.categoryId || "";
+    state.editingProductId = product.productId;
+    document.getElementById("productSubmitBtn").textContent = "Update Product";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function ensureAccess() {
+    if (!Session.isLoggedIn()) {
+      showAdminNotice("Please sign in to open the admin dashboard.", true);
+      return false;
+    }
+    if (!hasAdminAccess()) {
+      showAdminNotice("Access denied. Only admins or sellers can manage this workspace.", true);
+      return false;
+    }
+    document.getElementById("adminDashboard").style.display = "block";
+    return true;
+  }
+
+  async function loadCategories() {
+    const categories = await api("/categories");
+    state.categories = categories;
+
+    const select = document.getElementById("categorySelect");
+    select.innerHTML = categories.map(c => `<option value="${c.categoryId}">${c.categoryName}</option>`).join("");
+
+    const categoryList = document.getElementById("categoryList");
+    categoryList.innerHTML = categories.map(c => `
+      <div class="chip-row">
+        <span class="chip-pill">${c.categoryName}</span>
+        <div class="table-actions">
+          <button class="text-btn" data-edit-category="${c.categoryId}">Edit</button>
+          <button class="text-btn danger" data-delete-category="${c.categoryId}">Remove</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function loadProducts() {
+    const page = await api("/products?page=0&size=100&sortBy=productId&sortDir=desc");
+    const products = page.content || [];
+    state.products = products;
+    document.getElementById("productTableBody").innerHTML = products.length ? products.map(product => `
+      <tr>
+        <td>
+          <div class="table-product">
+            <strong>${product.productName}</strong>
+            <span>${product.description || "No description"}</span>
+          </div>
+        </td>
+        <td>${product.category ? product.category.categoryName : "—"}</td>
+        <td>${formatPrice(product.specialPrice ?? product.price)}</td>
+        <td>${product.quantity ?? 0}</td>
+        <td>
+          <div class="table-actions">
+            <button class="text-btn" data-edit-product="${product.productId}">Edit</button>
+            <button class="text-btn danger" data-delete-product="${product.productId}">Delete</button>
+          </div>
+        </td>
+      </tr>
+    `).join("") : `<tr><td colspan="5" class="empty-cell">No products found yet.</td></tr>`;
+  }
+
+  async function loadOrders() {
+    const orders = await api("/orders");
+    state.orders = orders;
+    const list = document.getElementById("orderList");
+    const totalRevenue = orders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+
+    list.innerHTML = orders.slice(0, 8).map(order => {
+      const status = order.orderStatus || "PENDING";
+      return `
+        <div class="order-card compact">
+          <div class="order-card-head">
+            <span class="order-id">#${order.orderId}</span>
+            <span class="order-status ${status}">${status}</span>
+          </div>
+          <div class="order-line"><span>${order.email || "Guest"}</span><span>${formatPrice(order.totalAmount)}</span></div>
+          <div class="table-actions" style="margin-top:10px;">
+            <select class="sort-select" data-order-status-select="${order.orderId}">
+              <option value="PENDING" ${status === "PENDING" ? "selected" : ""}>Pending</option>
+              <option value="PROCESSING" ${status === "PROCESSING" ? "selected" : ""}>Processing</option>
+              <option value="SHIPPED" ${status === "SHIPPED" ? "selected" : ""}>Shipped</option>
+              <option value="DELIVERED" ${status === "DELIVERED" ? "selected" : ""}>Delivered</option>
+              <option value="CANCELLED" ${status === "CANCELLED" ? "selected" : ""}>Cancelled</option>
+            </select>
+            <button class="text-btn" data-update-order-status="${order.orderId}">Update</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  async function loadDashboard() {
+    await Promise.all([loadCategories(), loadProducts(), loadOrders()]);
+    const products = state.products || [];
+    const orders = state.orders || [];
+    const totalRevenue = orders.reduce((sum, order) => sum + (order.totalAmount || 0), 0);
+    const lowStock = products.filter(product => (product.quantity || 0) < 5).length;
+    const inventoryValue = products.reduce((sum, product) => sum + ((product.quantity || 0) * (product.specialPrice ?? product.price)), 0);
+    const pendingOrders = orders.filter(order => (order.orderStatus || "PENDING").toUpperCase() === "PENDING").length;
+
+    document.getElementById("productCount").textContent = products.length;
+    document.getElementById("categoryCount").textContent = state.categories.length;
+    document.getElementById("orderCount").textContent = orders.length;
+    document.getElementById("revenueCount").textContent = formatPrice(totalRevenue);
+    document.getElementById("lowStockCount").textContent = lowStock;
+    document.getElementById("inventoryValue").textContent = formatPrice(inventoryValue);
+    document.getElementById("pendingOrders").textContent = pendingOrders;
+  }
+
+  document.getElementById("productForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const submitBtn = document.getElementById('productSubmitBtn');
+    submitBtn.disabled = true;
+    submitBtn.textContent = state.editingProductId ? 'Updating…' : 'Creating…';
+
+    const data = {
+      productName: form.productName.value.trim(),
+      description: form.description.value.trim(),
+      price: Number(form.price.value),
+      specialPrice: form.specialPrice.value ? Number(form.specialPrice.value) : null,
+      discount: Number(form.discount.value || 0),
+      quantity: Number(form.quantity.value || 0),
+      image: form.image.value.trim(),
+      categoryId: Number(form.categoryId.value)
+    };
+
+    // handle file upload if a file was selected
+    const fileInput = document.getElementById('imageFile');
+    if (fileInput && fileInput.files && fileInput.files[0]) {
+      try {
+        const uploadedUrl = await uploadFile(fileInput.files[0]);
+        data.image = uploadedUrl;
+      } catch (uploadErr) {
+        document.getElementById("productFormError").textContent = uploadErr.message || 'Image upload failed';
+        document.getElementById("productFormError").style.display = 'block';
+        submitBtn.disabled = false;
+        submitBtn.textContent = state.editingProductId ? 'Update Product' : 'Create Product';
+        return;
+      }
+    }
+
+    try {
+      if (state.editingProductId) {
+        await api(`/products/${state.editingProductId}`, { method: "PUT", body: JSON.stringify(data) });
+      } else {
+        await api("/products", { method: "POST", body: JSON.stringify(data) });
+      }
+      resetProductForm();
+      await loadDashboard();
+      showToast(state.editingProductId ? "Product updated" : "Product created");
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Create Product';
+    } catch (err) {
+      document.getElementById("productFormError").textContent = err.message;
+      document.getElementById("productFormError").style.display = "block";
+      submitBtn.disabled = false;
+      submitBtn.textContent = state.editingProductId ? 'Update Product' : 'Create Product';
+    }
+  });
+
+  async function uploadFile(file) {
+    const fd = new FormData();
+    fd.append('file', file);
+    const token = Session.getToken();
+    const headers = token ? { 'Authorization': 'Bearer ' + token } : {};
+    const res = await fetch(API_BASE + '/uploads/product-image', { method: 'POST', body: fd, headers });
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await res.json() : null;
+    if (!res.ok) {
+      throw new Error((data && data.message) || 'Upload failed');
+    }
+    return data.url;
+  }
+
+  // preview selected image
+  const imageFileInput = document.getElementById('imageFile');
+  const previewEl = document.getElementById('imagePreview');
+  if (imageFileInput) {
+    imageFileInput.addEventListener('change', () => {
+      const f = imageFileInput.files[0];
+      if (!f) { previewEl.style.display = 'none'; previewEl.innerHTML = ''; return; }
+      const url = URL.createObjectURL(f);
+      previewEl.style.display = 'block';
+      previewEl.innerHTML = `<img src="${url}" style="max-width:160px; max-height:120px; border-radius:6px;"/>`;
+    });
+  }
+
+  document.getElementById("categoryForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const payload = { categoryName: form.categoryName.value.trim() };
+    try {
+      if (state.editingCategoryId) {
+        await api(`/categories/${state.editingCategoryId}`, { method: "PUT", body: JSON.stringify(payload) });
+      } else {
+        await api("/categories", { method: "POST", body: JSON.stringify(payload) });
+      }
+      resetCategoryForm();
+      await loadCategories();
+      showToast(state.editingCategoryId ? "Category updated" : "Category added");
+    } catch (err) {
+      document.getElementById("categoryFormError").textContent = err.message;
+      document.getElementById("categoryFormError").style.display = "block";
+    }
+  });
+
+  document.addEventListener("click", async (e) => {
+    const editProductId = e.target.getAttribute("data-edit-product");
+    if (editProductId) {
+      const product = (await api(`/products/${editProductId}`));
+      setProductForm(product);
+      return;
+    }
+
+    const deleteProductId = e.target.getAttribute("data-delete-product");
+    if (deleteProductId) {
+      if (!confirm("Delete this product?")) return;
+      await api(`/products/${deleteProductId}`, { method: "DELETE" });
+      await loadDashboard();
+      showToast("Product deleted");
+      return;
+    }
+
+    const editCategoryId = e.target.getAttribute("data-edit-category");
+    if (editCategoryId) {
+      const category = await api(`/categories/${editCategoryId}`);
+      setCategoryForm(category);
+      return;
+    }
+
+    const deleteCategoryId = e.target.getAttribute("data-delete-category");
+    if (deleteCategoryId) {
+      if (!confirm("Delete this category?")) return;
+      await api(`/categories/${deleteCategoryId}`, { method: "DELETE" });
+      await loadCategories();
+      showToast("Category deleted");
+      return;
+    }
+
+    const updateOrderId = e.target.getAttribute("data-update-order-status");
+    if (updateOrderId) {
+      const select = document.querySelector(`[data-order-status-select="${updateOrderId}"]`);
+      if (!select) return;
+      await api(`/orders/${updateOrderId}/status?status=${encodeURIComponent(select.value)}`, { method: "PATCH" });
+      await loadDashboard();
+      showToast("Order status updated");
+    }
+  });
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    await refreshNavState();
+    const allowed = await ensureAccess();
+    if (allowed) {
+      await loadDashboard();
+    }
+  });
+</script>
+</body>
+</html>

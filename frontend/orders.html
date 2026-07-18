@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Orders — Zaman Market</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">Zaman <span>MARKET</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="products.html">Shop</a></li>
+      <li><a href="orders.html" class="active">Orders</a></li>
+    </ul>
+    <div class="nav-search"></div>
+    <div class="nav-actions">
+      <a href="cart.html" class="icon-btn" aria-label="Cart">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+        <span class="cart-badge" id="cartBadge" style="display:none">0</span>
+      </a>
+      <div id="navAuthArea"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-head">
+    <span class="crumbs">Home / Orders</span>
+    <h1>My Orders</h1>
+  </div>
+
+  <div id="orderSuccessBanner" style="display:none;" class="form-success">✓ আপনার অর্ডার সফলভাবে প্লেস করা হয়েছে!</div>
+
+  <div id="ordersArea">
+    <div class="skeleton" style="height:140px;border-radius:10px;margin-bottom:18px;"></div>
+    <div class="skeleton" style="height:140px;border-radius:10px;"></div>
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom">
+      <span>© 2026 Zaman Market. All rights reserved.</span>
+      <span>Built with Spring Boot · PostgreSQL</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+  if (!Session.isLoggedIn()) window.location.href = "login.html";
+
+  const placedId = new URLSearchParams(window.location.search).get("placed");
+  if (placedId) {
+    const banner = document.getElementById("orderSuccessBanner");
+    banner.style.display = "block";
+    banner.textContent = `✓ আপনার অর্ডার #${placedId} সফলভাবে প্লেস করা হয়েছে!`;
+  }
+
+  async function loadOrders() {
+    const area = document.getElementById("ordersArea");
+    try {
+      const orders = await api("/orders/my");
+      if (!orders.length) {
+        area.innerHTML = `
+          <div class="empty-state">
+            <h3>কোনো অর্ডার নেই</h3>
+            <p>আপনি এখনো কোনো অর্ডার করেননি।</p>
+            <a href="products.html" class="btn btn-primary" style="margin-top:20px;">Start Shopping</a>
+          </div>`;
+        return;
+      }
+
+      area.innerHTML = orders.map(order => `
+        <div class="order-card">
+          <div class="order-card-head">
+            <div>
+              <div class="order-id">ORDER #${order.orderId} · ${order.orderDate}</div>
+            </div>
+            <span class="order-status ${order.orderStatus}">${order.orderStatus}</span>
+          </div>
+          ${(order.orderItems || []).map(item => `
+            <div class="order-line">
+              <span>${item.product ? item.product.productName : 'Product'} × ${item.quantity}</span>
+              <span>${formatPrice(item.orderedProductPrice * item.quantity)}</span>
+            </div>
+          `).join("")}
+          <div class="order-total">Total: ${formatPrice(order.totalAmount)}</div>
+        </div>
+      `).join("");
+    } catch (e) {
+      area.innerHTML = `<div class="empty-state"><h3>Could not load orders</h3><p>${e.message}</p></div>`;
+    }
+  }
+
+  loadOrders();
+</script>
+</body>
+</html>

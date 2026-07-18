@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkout — Zaman Market</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">Zaman <span>MARKET</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="products.html">Shop</a></li>
+      <li><a href="orders.html">Orders</a></li>
+    </ul>
+    <div class="nav-search"></div>
+    <div class="nav-actions">
+      <a href="cart.html" class="icon-btn" aria-label="Cart">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+        <span class="cart-badge" id="cartBadge" style="display:none">0</span>
+      </a>
+      <div id="navAuthArea"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-head">
+    <span class="crumbs">Home / Cart / Checkout</span>
+    <h1>Checkout</h1>
+  </div>
+
+  <div class="cart-layout">
+    <div>
+      <h3 style="margin-bottom:18px;">Shipping Address</h3>
+      <form id="addressForm">
+        <div class="field-row">
+          <div class="field"><label>Full Name / Building</label><input type="text" name="buildingName" placeholder="House / Building name" required></div>
+          <div class="field"><label>Street</label><input type="text" name="street" placeholder="Road, area" required></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>City</label><input type="text" name="city" placeholder="Dhaka" required></div>
+          <div class="field"><label>State / Division</label><input type="text" name="state" placeholder="Dhaka Division" required></div>
+        </div>
+        <div class="field-row">
+          <div class="field"><label>Pincode</label><input type="text" name="pincode" placeholder="1207" required></div>
+          <div class="field"><label>Country</label><input type="text" name="country" value="Bangladesh" required></div>
+        </div>
+      </form>
+
+      <h3 style="margin:32px 0 18px;">Payment Method</h3>
+      <div class="pay-options" id="payOptions">
+        <label class="pay-option selected">
+          <input type="radio" name="pay" value="COD" checked>
+          <div><div class="name">Cash on Delivery</div><div class="desc">পণ্য হাতে পেয়ে টাকা পরিশোধ করুন</div></div>
+        </label>
+        <label class="pay-option">
+          <input type="radio" name="pay" value="BKASH">
+          <div><div class="name">bKash</div><div class="desc">Mobile financial service</div></div>
+        </label>
+        <label class="pay-option">
+          <input type="radio" name="pay" value="NAGAD">
+          <div><div class="name">Nagad</div><div class="desc">Mobile financial service</div></div>
+        </label>
+        <label class="pay-option">
+          <input type="radio" name="pay" value="CARD">
+          <div><div class="name">Credit / Debit Card</div><div class="desc">Visa, MasterCard supported</div></div>
+        </label>
+      </div>
+    </div>
+
+    <div class="summary-card">
+      <h3>Order Summary</h3>
+      <div id="summaryLines">
+        <div class="skeleton" style="height:20px;margin-bottom:10px;"></div>
+      </div>
+      <div class="form-error" id="checkoutError"></div>
+      <button class="btn btn-primary btn-block" id="placeOrderBtn" style="margin-top:14px;" onclick="placeOrder()">Place Order</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom">
+      <span>© 2026 Zaman Market. All rights reserved.</span>
+      <span>Developed By: Toufiquzzaman</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/app.js"> </script>
+<script>   
+  if (!Session.isLoggedIn()) window.location.href = "login.html";
+
+  document.querySelectorAll(".pay-option").forEach(opt => {
+    opt.addEventListener("click", () => {
+      document.querySelectorAll(".pay-option").forEach(o => o.classList.remove("selected"));
+      opt.classList.add("selected");
+      opt.querySelector("input").checked = true;
+    });
+  });
+
+  let cartData = null;
+
+  async function loadSummary() {
+    try {
+      cartData = await api("/cart");
+      const items = cartData.cartItems || [];
+      if (!items.length) {
+        window.location.href = "cart.html";
+        return;
+      }
+      const subtotal = cartData.totalPrice || 0;
+      const shipping = 60;
+      document.getElementById("summaryLines").innerHTML = `
+        <div class="summary-row"><span>${items.length} item(s)</span><span>${formatPrice(subtotal)}</span></div>
+        <div class="summary-row"><span>Shipping</span><span>${formatPrice(shipping)}</span></div>
+        <div class="summary-row total"><span>Total</span><span>${formatPrice(subtotal + shipping)}</span></div>
+      `;
+    } catch (e) {
+      document.getElementById("summaryLines").innerHTML = `<p style="color:var(--blush)">${e.message}</p>`;
+    }
+  }
+
+  async function placeOrder() {
+    const errorBox = document.getElementById("checkoutError");
+    errorBox.style.display = "none";
+
+    const form = document.getElementById("addressForm");
+    if (!form.checkValidity()) {
+      form.reportValidity();
+      return;
+    }
+
+    const formData = new FormData(form);
+    const paymentMethod = document.querySelector('input[name="pay"]:checked').value;
+
+    const btn = document.getElementById("placeOrderBtn");
+    btn.disabled = true;
+    btn.textContent = "Placing order…";
+
+    try {
+      const payload = {
+        paymentMethod,
+        buildingName: formData.get("buildingName"),
+        street: formData.get("street"),
+        city: formData.get("city"),
+        state: formData.get("state"),
+        pincode: formData.get("pincode"),
+        country: formData.get("country")
+      };
+      console.debug('Placing order payload:', payload);
+      const order = await api("/orders", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      console.debug('Order response:', order);
+      // build a professional HTML slip and open in a new window for print/download
+      const slipInner = `
+        <div style="font-family: Arial, Helvetica, sans-serif; color:#222;">
+          <div style="font-size:20px; font-weight:700; color:#123;">Zaman Market</div>
+          <div style="margin-top:4px; color:#555;">Order ID: <strong>${order.orderId}</strong> &nbsp; · &nbsp; Date: <strong>${order.orderDate || new Date().toISOString().slice(0,10)}</strong></div>
+          <div style="color:#555;">Email: <strong>${order.email || (Session.getUser()?.email||'')}</strong></div>
+
+          <table style="width:100%; border-collapse:collapse; margin-top:18px;">
+            <thead><tr><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Product</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Qty</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Unit</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Discount</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Line Total</th></tr></thead>
+            <tbody>
+              ${ (order.items || []).map(i => `<tr><td style="padding:8px; border:1px solid #e6e6e6">${i.productName}</td><td style="padding:8px; border:1px solid #e6e6e6">${i.quantity}</td><td style="padding:8px; border:1px solid #e6e6e6">৳${Number(i.orderedProductPrice).toFixed(2)}</td><td style="padding:8px; border:1px solid #e6e6e6">৳${Number(i.discount||0).toFixed(2)}</td><td style="padding:8px; border:1px solid #e6e6e6">৳${(Number(i.orderedProductPrice)*(i.quantity||1)).toFixed(2)}</td></tr>`).join('') }
+            </tbody>
+            <tfoot>
+              <tr><td colspan="4" style="padding:8px; border:1px solid #e6e6e6; font-weight:700">Total</td><td style="padding:8px; border:1px solid #e6e6e6; font-weight:700">৳${Number(order.totalAmount||0).toFixed(2)}</td></tr>
+            </tfoot>
+          </table>
+
+          <div style="margin-top:16px; padding:12px; background:#fafafa; border-left:4px solid #ccc;">
+            <strong>Payment Method:</strong> ${order.paymentMethod || ''}<br/>
+            ${order.paymentSlip ? `<div style="margin-top:8px; white-space:pre-wrap">${order.paymentSlip}</div>` : ''}
+          </div>
+
+          <div style="margin-top:18px;">
+            <button id="printSlip" style="padding:8px 12px">Print / Save as PDF</button>
+            <button id="downloadSlip" style="padding:8px 12px; margin-left:8px">Download</button>
+            <button id="closeWin" style="padding:8px 12px; margin-left:8px">Close</button>
+          </div>
+        </div>`;
+
+      const slipFull = `<!doctype html><html><head><meta charset="utf-8"/><title>Order Slip - ${order.orderId}</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#222;padding:24px}button{padding:8px 12px;margin-right:8px}</style></head><body>${slipInner}<script>document.getElementById('printSlip').addEventListener('click',()=>window.print());document.getElementById('closeWin').addEventListener('click',()=>window.close());document.getElementById('downloadSlip').addEventListener('click',()=>{const text=document.body.innerText||document.body.textContent;const b=new Blob([text],{type:'text/plain'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='order-${order.orderId}.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);});<\/script></body></html>`;
+
+      let w = null;
+      try {
+        w = window.open('', '_blank');
+      } catch (err) {
+        w = null;
+      }
+
+      if (w) {
+        // write and wait for load before attaching handlers
+        w.document.open();
+        w.document.write(slipFull);
+        w.document.close();
+        w.addEventListener('load', () => {
+          try {
+            const closeBtn = w.document.getElementById('closeWin');
+            if (closeBtn) closeBtn.addEventListener('click', () => w.close());
+          } catch (e) {
+            // ignore cross-window attach errors
+          }
+        });
+      } else {
+        // Popup blocked or failed — render an inline slip as fallback
+        const container = document.querySelector('.container');
+        const slipBox = document.createElement('div');
+        slipBox.className = 'slip-box';
+        slipBox.style.margin = '20px 0 80px';
+        slipBox.style.padding = '20px';
+        slipBox.style.background = '#fff';
+        slipBox.style.border = '1px solid #e6e6e6';
+        slipBox.innerHTML = slipInner;
+        // remove any existing slip-box
+        const existing = document.querySelector('.slip-box');
+        if (existing) existing.remove();
+        container.appendChild(slipBox);
+        // wire print/close inside the slip-box
+        const printBtn = slipBox.querySelector('#printSlip');
+        const downloadBtn = slipBox.querySelector('#downloadSlip');
+        const closeBtn = slipBox.querySelector('#closeWin');
+        if (printBtn) printBtn.addEventListener('click', () => window.print());
+        if (downloadBtn) downloadBtn.addEventListener('click', () => {
+          const text = slipBox.innerText || slipBox.textContent || '';
+          const b = new Blob([text], { type: 'text/plain' });
+          const u = URL.createObjectURL(b);
+          const a = document.createElement('a');
+          a.href = u;
+          a.download = `order-${order.orderId || Date.now()}.txt`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(u);
+        });
+        if (closeBtn) closeBtn.addEventListener('click', () => slipBox.remove());
+      }
+
+      // keep Place Order button disabled to avoid duplicate orders
+    } catch (e) {
+      console.error('Place order error:', e);
+      // Prefer server-provided message or fall back to Error.message
+      const serverMsg = e.data && (e.data.message || Object.values(e.data)[0]);
+      errorBox.textContent = serverMsg || e.message || 'Something went wrong';
+      errorBox.style.display = "block";
+      btn.disabled = false;
+      btn.textContent = "Place Order";
+    }
+  }
+
+  loadSummary();
+</script>
+</body>
+</html>
+
+
