@@ -11,7 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -22,10 +24,29 @@ public class OrderController {
     private final OrderService orderService;
 
     @PostMapping
-    public ResponseEntity<com.ecommerce.app.dto.OrderDto> placeOrder(@AuthenticationPrincipal CustomUserDetails user,
+    public ResponseEntity<?> placeOrder(@AuthenticationPrincipal CustomUserDetails user,
                                              @Valid @RequestBody OrderRequest request) {
-        log.info("Received placeOrder request from user={} paymentMethod={}", user != null ? user.getEmail() : "anonymous", request.getPaymentMethod());
-        return ResponseEntity.ok(orderService.placeOrder(user.getUserId(), request));
+        try {
+            if (user == null) {
+                log.warn("Unauthorized order attempt: user is null");
+                Map<String, String> err = new HashMap<>();
+                err.put("message", "Unauthorized: Please login to place an order");
+                return ResponseEntity.status(401).body(err);
+            }
+            
+            log.info("Received placeOrder request from user={} (id={}) paymentMethod={}", 
+                user.getEmail(), user.getUserId(), request.getPaymentMethod());
+            
+            com.ecommerce.app.dto.OrderDto result = orderService.placeOrder(user.getUserId(), request);
+            log.info("Order placed successfully: orderId={}", result.getOrderId());
+            return ResponseEntity.ok(result);
+        } catch (Exception e) {
+            log.error("Error placing order", e);
+            Map<String, String> err = new HashMap<>();
+            err.put("message", e.getMessage() != null ? e.getMessage() : "Failed to place order");
+            err.put("error", e.getClass().getSimpleName());
+            return ResponseEntity.status(500).body(err);
+        }
     }
 
     @GetMapping("/my")
@@ -49,7 +70,10 @@ public class OrderController {
             return ResponseEntity.status(403).body("Forbidden: you are not allowed to access this order slip.");
         }
         String slip = orderService.getPaymentSlipText(id);
-        return ResponseEntity.ok().header("Content-Type", "text/plain; charset=utf-8").body(slip);
+        return ResponseEntity.ok()
+                .header("Content-Type", "text/plain; charset=utf-8")
+                .header("Content-Disposition", "attachment; filename=\"order-slip-" + id + ".txt\"")
+                .body(slip);
     }
 
     @GetMapping

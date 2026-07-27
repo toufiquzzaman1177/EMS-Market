@@ -2,6 +2,7 @@ package com.ecommerce.app.service;
 
 import com.ecommerce.app.config.CustomUserDetails;
 import com.ecommerce.app.config.JwtUtils;
+import com.ecommerce.app.dto.UserDto;
 import com.ecommerce.app.dto.JwtResponse;
 import com.ecommerce.app.dto.LoginRequest;
 import com.ecommerce.app.dto.RegisterRequest;
@@ -37,6 +38,26 @@ public class AuthService {
 
     @Transactional
     public JwtResponse register(RegisterRequest request) {
+        User user = createUser(request, false);
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setEmail(user.getEmail());
+        loginRequest.setPassword(request.getPassword());
+        return login(loginRequest);
+    }
+
+    @Transactional
+    public UserDto registerAdmin(RegisterRequest request) {
+        User user = createUser(request, true);
+        return UserDto.builder()
+                .userId(user.getUserId())
+                .email(user.getEmail())
+                .firstName(user.getFirstName())
+                .lastName(user.getLastName())
+                .mobileNumber(user.getMobileNumber())
+                .build();
+    }
+
+    private User createUser(RegisterRequest request, boolean allowElevatedRole) {
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ApiException("Email already registered!");
         }
@@ -48,7 +69,7 @@ public class AuthService {
         roles.add(userRole);
 
         String requestedRole = request.getRole();
-        if (requestedRole != null && !requestedRole.isBlank()) {
+        if (allowElevatedRole && requestedRole != null && !requestedRole.isBlank()) {
             String normalizedRole = requestedRole.trim().toUpperCase(Locale.ROOT);
             if ("ROLE_ADMIN".equals(normalizedRole)) {
                 Role adminRole = roleRepository.findAllByRoleName("ROLE_ADMIN").stream().findFirst()
@@ -75,12 +96,7 @@ public class AuthService {
                 .roles(roles)
                 .build();
 
-        userRepository.save(user);
-
-        LoginRequest loginRequest = new LoginRequest();
-        loginRequest.setEmail(request.getEmail());
-        loginRequest.setPassword(request.getPassword());
-        return login(loginRequest);
+        return userRepository.save(user);
     }
 
     public JwtResponse login(LoginRequest request) {

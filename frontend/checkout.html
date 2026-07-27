@@ -92,13 +92,15 @@
   </div>
 </footer>
 
-<script src="js/app.js"> </script>
-<script>   
+<script src="js/app.js"></script>
+<script src="js/receipt.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script>
   if (!Session.isLoggedIn()) window.location.href = "login.html";
 
-  document.querySelectorAll(".pay-option").forEach(opt => {
+  document.querySelectorAll(".pay-option").forEach((opt) => {
     opt.addEventListener("click", () => {
-      document.querySelectorAll(".pay-option").forEach(o => o.classList.remove("selected"));
+      document.querySelectorAll(".pay-option").forEach((item) => item.classList.remove("selected"));
       opt.classList.add("selected");
       opt.querySelector("input").checked = true;
     });
@@ -106,23 +108,44 @@
 
   let cartData = null;
 
+  function renderSummary(cart) {
+    const items = cart.cartItems || [];
+    if (!items.length) {
+      window.location.href = "cart.html";
+      return;
+    }
+
+    const subtotal = cart.totalPrice || 0;
+    const shipping = 60;
+    document.getElementById("summaryLines").innerHTML = `
+      <div class="summary-row"><span>${items.length} item(s)</span><span>${formatPrice(subtotal)}</span></div>
+      <div class="summary-row"><span>Shipping</span><span>${formatPrice(shipping)}</span></div>
+      <div class="summary-row total"><span>Total</span><span>${formatPrice(subtotal + shipping)}</span></div>
+    `;
+  }
+
   async function loadSummary() {
     try {
       cartData = await api("/cart");
-      const items = cartData.cartItems || [];
-      if (!items.length) {
-        window.location.href = "cart.html";
-        return;
-      }
-      const subtotal = cartData.totalPrice || 0;
-      const shipping = 60;
-      document.getElementById("summaryLines").innerHTML = `
-        <div class="summary-row"><span>${items.length} item(s)</span><span>${formatPrice(subtotal)}</span></div>
-        <div class="summary-row"><span>Shipping</span><span>${formatPrice(shipping)}</span></div>
-        <div class="summary-row total"><span>Total</span><span>${formatPrice(subtotal + shipping)}</span></div>
-      `;
+      sessionStorage.setItem("zaman_cart_snapshot", JSON.stringify(cartData));
+      renderSummary(cartData);
     } catch (e) {
-      document.getElementById("summaryLines").innerHTML = `<p style="color:var(--blush)">${e.message}</p>`;
+      const cachedCart = sessionStorage.getItem("zaman_cart_snapshot");
+      if (cachedCart) {
+        try {
+          cartData = JSON.parse(cachedCart);
+          renderSummary(cartData);
+          showToast("Using saved cart summary while the server is unavailable", true);
+          return;
+        } catch (parseError) {
+          console.warn("Invalid cached cart snapshot", parseError);
+        }
+      }
+
+      document.getElementById("summaryLines").innerHTML = `
+        <p style="color:var(--blush); margin:0 0 8px;">Could not load order summary.</p>
+        <p style="color:var(--ink-soft); margin:0; font-size:14px;">${e.message || "Please go back to cart and try again."}</p>
+      `;
     }
   }
 
@@ -153,103 +176,73 @@
         pincode: formData.get("pincode"),
         country: formData.get("country")
       };
-      console.debug('Placing order payload:', payload);
+
       const order = await api("/orders", {
         method: "POST",
         body: JSON.stringify(payload)
       });
-      console.debug('Order response:', order);
-      // build a professional HTML slip and open in a new window for print/download
-      const slipInner = `
-        <div style="font-family: Arial, Helvetica, sans-serif; color:#222;">
-          <div style="font-size:20px; font-weight:700; color:#123;">Zaman Market</div>
-          <div style="margin-top:4px; color:#555;">Order ID: <strong>${order.orderId}</strong> &nbsp; · &nbsp; Date: <strong>${order.orderDate || new Date().toISOString().slice(0,10)}</strong></div>
-          <div style="color:#555;">Email: <strong>${order.email || (Session.getUser()?.email||'')}</strong></div>
 
-          <table style="width:100%; border-collapse:collapse; margin-top:18px;">
-            <thead><tr><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Product</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Qty</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Unit</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Discount</th><th style="padding:8px; border:1px solid #e6e6e6; background:#f7f7f7">Line Total</th></tr></thead>
-            <tbody>
-              ${ (order.items || []).map(i => `<tr><td style="padding:8px; border:1px solid #e6e6e6">${i.productName}</td><td style="padding:8px; border:1px solid #e6e6e6">${i.quantity}</td><td style="padding:8px; border:1px solid #e6e6e6">৳${Number(i.orderedProductPrice).toFixed(2)}</td><td style="padding:8px; border:1px solid #e6e6e6">৳${Number(i.discount||0).toFixed(2)}</td><td style="padding:8px; border:1px solid #e6e6e6">৳${(Number(i.orderedProductPrice)*(i.quantity||1)).toFixed(2)}</td></tr>`).join('') }
-            </tbody>
-            <tfoot>
-              <tr><td colspan="4" style="padding:8px; border:1px solid #e6e6e6; font-weight:700">Total</td><td style="padding:8px; border:1px solid #e6e6e6; font-weight:700">৳${Number(order.totalAmount||0).toFixed(2)}</td></tr>
-            </tfoot>
-          </table>
+      showToast(`✓ Order #${order.orderId} placed successfully!`);
 
-          <div style="margin-top:16px; padding:12px; background:#fafafa; border-left:4px solid #ccc;">
-            <strong>Payment Method:</strong> ${order.paymentMethod || ''}<br/>
-            ${order.paymentSlip ? `<div style="margin-top:8px; white-space:pre-wrap">${order.paymentSlip}</div>` : ''}
+      const successCard = document.createElement("div");
+      successCard.style.marginTop = "40px";
+      successCard.style.padding = "28px";
+      successCard.style.background = "linear-gradient(135deg, #fffdf7 0%, #f4f8f4 100%)";
+      successCard.style.border = "1px solid rgba(28, 59, 46, 0.16)";
+      successCard.style.borderRadius = "18px";
+      successCard.style.boxShadow = "0 18px 40px rgba(28, 59, 46, 0.12)";
+      successCard.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:18px;">
+          <div>
+            <div style="display:inline-flex;align-items:center;gap:8px;background:#1C3B2E;color:#fff;padding:8px 14px;border-radius:999px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;">Receipt Ready</div>
+            <div style="font-size:28px;font-weight:800;color:#1C3B2E;margin-top:12px;line-height:1.15;">Order Confirmed</div>
+            <div style="color:#6a6458;margin-top:6px;max-width:560px;">Your premium PDF receipt is ready with shipping address, items, and total amount.</div>
           </div>
-
-          <div style="margin-top:18px;">
-            <button id="printSlip" style="padding:8px 12px">Print / Save as PDF</button>
-            <button id="downloadSlip" style="padding:8px 12px; margin-left:8px">Download</button>
-            <button id="closeWin" style="padding:8px 12px; margin-left:8px">Close</button>
+          <div style="min-width:160px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#1C3B2E,#486b58);color:#fff;text-align:right;box-shadow:0 12px 24px rgba(28,59,46,.18);">
+            <div style="font-size:12px;opacity:.86;">Order ID</div>
+            <div style="font-size:22px;font-weight:800;">#${order.orderId}</div>
+            <div style="font-size:12px;opacity:.86;margin-top:4px;">${order.orderDate}</div>
           </div>
-        </div>`;
+        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:flex-start;">
+          <button class="btn btn-primary btn-sm" id="downloadSlipNowBtn">⬇️ Download PDF Slip</button>
+          <button class="btn btn-outline btn-sm" id="viewOrdersNowBtn">📦 View My Orders</button>
+        </div>
+      `;
 
-      const slipFull = `<!doctype html><html><head><meta charset="utf-8"/><title>Order Slip - ${order.orderId}</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#222;padding:24px}button{padding:8px 12px;margin-right:8px}</style></head><body>${slipInner}<script>document.getElementById('printSlip').addEventListener('click',()=>window.print());document.getElementById('closeWin').addEventListener('click',()=>window.close());document.getElementById('downloadSlip').addEventListener('click',()=>{const text=document.body.innerText||document.body.textContent;const b=new Blob([text],{type:'text/plain'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='order-${order.orderId}.txt';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(u);});<\/script></body></html>`;
+      document.querySelector(".container").appendChild(successCard);
 
-      let w = null;
-      try {
-        w = window.open('', '_blank');
-      } catch (err) {
-        w = null;
-      }
+      const downloadSlip = async () => {
+        const slipText = await api(`/orders/${order.orderId}/slip`);
+        downloadOrderSlipPdf(order, slipText);
+      };
 
-      if (w) {
-        // write and wait for load before attaching handlers
-        w.document.open();
-        w.document.write(slipFull);
-        w.document.close();
-        w.addEventListener('load', () => {
-          try {
-            const closeBtn = w.document.getElementById('closeWin');
-            if (closeBtn) closeBtn.addEventListener('click', () => w.close());
-          } catch (e) {
-            // ignore cross-window attach errors
-          }
-        });
-      } else {
-        // Popup blocked or failed — render an inline slip as fallback
-        const container = document.querySelector('.container');
-        const slipBox = document.createElement('div');
-        slipBox.className = 'slip-box';
-        slipBox.style.margin = '20px 0 80px';
-        slipBox.style.padding = '20px';
-        slipBox.style.background = '#fff';
-        slipBox.style.border = '1px solid #e6e6e6';
-        slipBox.innerHTML = slipInner;
-        // remove any existing slip-box
-        const existing = document.querySelector('.slip-box');
-        if (existing) existing.remove();
-        container.appendChild(slipBox);
-        // wire print/close inside the slip-box
-        const printBtn = slipBox.querySelector('#printSlip');
-        const downloadBtn = slipBox.querySelector('#downloadSlip');
-        const closeBtn = slipBox.querySelector('#closeWin');
-        if (printBtn) printBtn.addEventListener('click', () => window.print());
-        if (downloadBtn) downloadBtn.addEventListener('click', () => {
-          const text = slipBox.innerText || slipBox.textContent || '';
-          const b = new Blob([text], { type: 'text/plain' });
-          const u = URL.createObjectURL(b);
-          const a = document.createElement('a');
-          a.href = u;
-          a.download = `order-${order.orderId || Date.now()}.txt`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(u);
-        });
-        if (closeBtn) closeBtn.addEventListener('click', () => slipBox.remove());
-      }
+      document.getElementById("downloadSlipNowBtn").addEventListener("click", () => {
+        downloadSlip().catch((downloadError) => showToast(downloadError.message || "Unable to download slip", true));
+      });
 
-      // keep Place Order button disabled to avoid duplicate orders
+      document.getElementById("viewOrdersNowBtn").addEventListener("click", () => {
+        window.location.href = `orders.html?placed=${order.orderId}`;
+      });
+
+      downloadSlip().catch((downloadError) => {
+        console.warn("Auto download failed:", downloadError);
+      });
+
+      successCard.scrollIntoView({ behavior: "smooth", block: "center" });
     } catch (e) {
-      console.error('Place order error:', e);
-      // Prefer server-provided message or fall back to Error.message
-      const serverMsg = e.data && (e.data.message || Object.values(e.data)[0]);
-      errorBox.textContent = serverMsg || e.message || 'Something went wrong';
+      let errorMsg = "Something went wrong. Please try again.";
+      if (e.data) {
+        if (typeof e.data === "object") {
+          errorMsg = e.data.message || e.data.error || JSON.stringify(e.data);
+        } else {
+          errorMsg = String(e.data);
+        }
+      } else if (e.message) {
+        errorMsg = e.message;
+      }
+
+      errorBox.innerHTML = `<strong>⚠️ Order Failed:</strong> ${errorMsg}`;
       errorBox.style.display = "block";
       btn.disabled = false;
       btn.textContent = "Place Order";
@@ -260,5 +253,3 @@
 </script>
 </body>
 </html>
-
-

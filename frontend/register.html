@@ -49,13 +49,6 @@
         <label>Password</label>
         <input type="password" name="password" placeholder="At least 6 characters" required minlength="6">
       </div>
-      <div class="field">
-        <label>Account Type</label>
-        <select name="role">
-          <option value="ROLE_USER">Customer</option>
-          <option value="ROLE_ADMIN">Admin</option>
-        </select>
-      </div>
       <button type="submit" class="btn btn-primary btn-block" id="registerBtn">Create Account</button>
     </form>
 
@@ -86,7 +79,7 @@
           email: formData.get("email"),
           mobileNumber: formData.get("mobileNumber"),
           password: formData.get("password"),
-          role: formData.get("role") || "ROLE_USER"
+          role: "ROLE_USER"
         })
       });
       Session.save(res);

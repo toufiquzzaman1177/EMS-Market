@@ -8,11 +8,10 @@ public class OrderRequest {
     @NotBlank
     private String paymentMethod; // COD, CARD, BKASH, NAGAD
 
-    // simple shipping info (optional - can be extended to full Address entity)
+    private String buildingName;
     private String street;
     private String city;
     private String state;
     private String pincode;
     private String country;
-    private String buildingName;
 }

@@ -44,13 +44,15 @@
 <footer>
   <div class="container">
     <div class="footer-bottom">
-      <span>© 2026 Zaman Market. All rights reserved.</span>
-      <span>Built with Spring Boot · PostgreSQL</span>
+       <span>© 2026 Zaman Market. All rights reserved.</span>
+      <span>Developed By: Toufiquzzaman</span>
     </div>
   </div>
 </footer>
 
 <script src="js/app.js"></script>
+<script src="js/receipt.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <script>
   if (!Session.isLoggedIn()) window.location.href = "login.html";
 
@@ -83,17 +85,35 @@
             </div>
             <span class="order-status ${order.orderStatus}">${order.orderStatus}</span>
           </div>
-          ${(order.orderItems || []).map(item => `
+          ${(order.items || []).map(item => `
             <div class="order-line">
-              <span>${item.product ? item.product.productName : 'Product'} × ${item.quantity}</span>
-              <span>${formatPrice(item.orderedProductPrice * item.quantity)}</span>
+              <span>${item.productName || 'Product'} × ${item.quantity}</span>
+              <span>${formatPrice((item.orderedProductPrice || 0) * (item.quantity || 1))}</span>
             </div>
           `).join("")}
           <div class="order-total">Total: ${formatPrice(order.totalAmount)}</div>
+          <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:10px; color:var(--ink-soft); font-size:14px;">
+            <span>Payment: <strong>${order.paymentMethod || 'N/A'}</strong></span>
+          </div>
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="downloadSlip(${order.orderId})">Download PDF Slip</button>
+          </div>
         </div>
       `).join("");
     } catch (e) {
       area.innerHTML = `<div class="empty-state"><h3>Could not load orders</h3><p>${e.message}</p></div>`;
+    }
+  }
+
+  async function downloadSlip(orderId) {
+    try {
+      const [order, slipText] = await Promise.all([
+        api(`/orders/${orderId}`),
+        api(`/orders/${orderId}/slip`)
+      ]);
+      downloadOrderSlipPdf(order, slipText);
+    } catch (e) {
+      showToast(e.message || 'Unable to download slip', true);
     }
   }
 

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile — Zaman Market</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<nav class="navbar">
+  <div class="nav-inner">
+    <a href="index.html" class="brand">Zaman <span>MARKET</span></a>
+    <ul class="nav-links">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="products.html">Shop</a></li>
+      <li><a href="orders.html">Orders</a></li>
+    </ul>
+    <div class="nav-search"></div>
+    <div class="nav-actions">
+      <a href="cart.html" class="icon-btn" aria-label="Cart">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6"/></svg>
+        <span class="cart-badge" id="cartBadge" style="display:none">0</span>
+      </a>
+      <div id="navAuthArea"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <div class="page-head">
+    <span class="crumbs">Home / Profile</span>
+    <h1>My Profile</h1>
+  </div>
+
+  <div class="profile-layout">
+    <!-- Profile Section -->
+    <div class="profile-card">
+      <div class="profile-header">
+        <div class="profile-avatar">
+          <div class="avatar-placeholder">👤</div>
+        </div>
+        <div class="profile-email">
+          <div id="userEmail" style="font-size:14px; color:var(--ink-soft)">Loading...</div>
+        </div>
+      </div>
+
+      <!-- View Mode -->
+      <div id="viewMode" class="profile-view">
+        <div class="profile-section">
+          <h3>Personal Information</h3>
+          <div class="info-row">
+            <label>First Name</label>
+            <div id="displayFirstName" class="info-value">-</div>
+          </div>
+          <div class="info-row">
+            <label>Last Name</label>
+            <div id="displayLastName" class="info-value">-</div>
+          </div>
+          <div class="info-row">
+            <label>Email</label>
+            <div id="displayEmail" class="info-value">-</div>
+          </div>
+          <div class="info-row">
+            <label>Mobile Number</label>
+            <div id="displayMobileNumber" class="info-value">-</div>
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:24px; flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="toggleEditMode()">✏️ Edit Profile</button>
+          <button class="btn btn-brass" onclick="changePassword()">🔒 Change Password</button>
+          <button class="btn btn-outline" style="border-color:var(--blush); color:var(--blush);" onclick="deleteAccountPrompt()">🗑️ Delete Account</button>
+        </div>
+      </div>
+
+      <!-- Edit Mode -->
+      <div id="editMode" style="display:none;">
+        <div class="profile-section">
+          <h3>Edit Information</h3>
+          <form id="editForm">
+            <div class="form-group">
+              <label>First Name</label>
+              <input type="text" id="editFirstName" class="form-input" placeholder="First Name">
+            </div>
+            <div class="form-group">
+              <label>Last Name</label>
+              <input type="text" id="editLastName" class="form-input" placeholder="Last Name">
+            </div>
+            <div class="form-group">
+              <label>Mobile Number</label>
+              <input type="tel" id="editMobileNumber" class="form-input" placeholder="Mobile Number">
+            </div>
+          </form>
+
+          <div id="editError" class="form-error" style="display:none;"></div>
+
+          <div style="display:flex; gap:12px; margin-top:20px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="saveProfile()">✓ Save Changes</button>
+            <button class="btn btn-outline" onclick="toggleEditMode()">✕ Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Success Message -->
+      <div id="successMsg" class="form-success" style="display:none; margin-top:16px;">
+        ✓ Profile updated successfully!
+      </div>
+    </div>
+
+    <!-- Account Info Sidebar -->
+    <div class="sidebar-card">
+      <h3>Account Information</h3>
+      
+      <div class="info-item">
+        <div class="info-label">Account Status</div>
+        <div class="info-badge" id="accountStatus">Active ✓</div>
+      </div>
+
+      <div class="info-item">
+        <div class="info-label">Account Type</div>
+        <div class="info-badge">Customer</div>
+      </div>
+
+      <hr style="margin:16px 0; border:none; border-top:1px solid var(--line);">
+
+      <div class="info-item">
+        <a href="orders.html" class="link-btn">📦 View Orders</a>
+      </div>
+
+      <div class="info-item">
+        <a href="cart.html" class="link-btn">🛒 Shopping Cart</a>
+      </div>
+
+      <div class="info-item">
+        <button onclick="logoutUser()" class="link-btn" style="background:none; border:none; cursor:pointer; color:var(--blush); text-align:left; width:100%;">🚪 Logout</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="container">
+    <div class="footer-bottom">
+      <span>© 2026 Zaman Market. All rights reserved.</span>
+      <span>Developed By: Toufiquzzaman</span>
+    </div>
+  </div>
+</footer>
+
+<script src="js/app.js"></script>
+<script>
+  if (!Session.isLoggedIn()) {
+    window.location.href = "login.html";
+  }
+
+  async function loadProfile() {
+    try {
+      const profile = await api("/users/profile");
+      
+      // Display mode
+      document.getElementById("userEmail").textContent = profile.email || "";
+      document.getElementById("displayEmail").textContent = profile.email || "-";
+      document.getElementById("displayFirstName").textContent = profile.firstName || "-";
+      document.getElementById("displayLastName").textContent = profile.lastName || "-";
+      document.getElementById("displayMobileNumber").textContent = profile.mobileNumber || "-";
+
+      // Edit mode
+      document.getElementById("editFirstName").value = profile.firstName || "";
+      document.getElementById("editLastName").value = profile.lastName || "";
+      document.getElementById("editMobileNumber").value = profile.mobileNumber || "";
+    } catch (e) {
+      console.error("Error loading profile:", e);
+      showToast("Unable to load profile: " + e.message, true);
+    }
+  }
+
+  function toggleEditMode() {
+    const viewMode = document.getElementById("viewMode");
+    const editMode = document.getElementById("editMode");
+    const successMsg = document.getElementById("successMsg");
+    const editError = document.getElementById("editError");
+    
+    viewMode.style.display = viewMode.style.display === "none" ? "block" : "none";
+    editMode.style.display = editMode.style.display === "none" ? "block" : "none";
+    successMsg.style.display = "none";
+    editError.style.display = "none";
+  }
+
+  async function saveProfile() {
+    const errorBox = document.getElementById("editError");
+    const successBox = document.getElementById("successMsg");
+    errorBox.style.display = "none";
+    successBox.style.display = "none";
+
+    const firstName = document.getElementById("editFirstName").value.trim();
+    const lastName = document.getElementById("editLastName").value.trim();
+    const mobileNumber = document.getElementById("editMobileNumber").value.trim();
+
+    if (!firstName || !lastName) {
+      errorBox.textContent = "⚠️ First Name and Last Name are required";
+      errorBox.style.display = "block";
+      return;
+    }
+
+    try {
+      const payload = { firstName, lastName, mobileNumber };
+      const updated = await api("/users/profile", {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+
+      // Update display
+      document.getElementById("displayFirstName").textContent = updated.firstName || "-";
+      document.getElementById("displayLastName").textContent = updated.lastName || "-";
+      document.getElementById("displayMobileNumber").textContent = updated.mobileNumber || "-";
+
+      successBox.style.display = "block";
+      toggleEditMode();
+      
+      setTimeout(() => {
+        successBox.style.display = "none";
+      }, 3000);
+    } catch (e) {
+      console.error("Error saving profile:", e);
+      errorBox.textContent = "⚠️ " + (e.message || "Failed to save profile");
+      errorBox.style.display = "block";
+    }
+  }
+
+  function changePassword() {
+    showToast("Password change feature coming soon!", false);
+  }
+
+  function deleteAccountPrompt() {
+    const confirmed = confirm(
+      "⚠️ Are you sure you want to delete your account?\n\n" +
+      "This action is PERMANENT and cannot be undone.\n" +
+      "All your orders and data will be deleted.\n\n" +
+      "Type 'DELETE' to confirm."
+    );
+
+    if (confirmed) {
+      const confirmText = prompt("Type DELETE to confirm account deletion:");
+      if (confirmText === "DELETE") {
+        deleteAccount();
+      } else {
+        showToast("Account deletion cancelled", false);
+      }
+    }
+  }
+
+  async function deleteAccount() {
+    try {
+      await api("/users/profile", { method: "DELETE" });
+      showToast("✓ Account deleted successfully", false);
+      setTimeout(() => {
+        Session.clear();
+        window.location.href = "index.html";
+      }, 1500);
+    } catch (e) {
+      console.error("Error deleting account:", e);
+      showToast("Failed to delete account: " + e.message, true);
+    }
+  }
+
+  function logoutUser() {
+    if (confirm("Are you sure you want to logout?")) {
+      Session.clear();
+      showToast("লগআউট সম্পন্ন হয়েছে");
+      setTimeout(() => {
+        window.location.href = "index.html";
+      }, 600);
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadProfile();
+    refreshNavState();
+  });
+</script>
+</body>
+</html>

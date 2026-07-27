@@ -3,5 +3,11 @@ target/
 .idea/
 *.iml
 .vscode/
+*.log
+
+.env
 node_modules/
+
+application-local.properties
 .DS_Store
+

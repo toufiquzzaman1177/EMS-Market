@@ -97,7 +97,7 @@ function showToast(message, isError = false) {
 
 /* ---------- Currency formatting (BDT) ---------- */
 function formatPrice(value) {
-  if (value === null || value === undefined) return "৳0";
+  if (value === null || value === undefined) return "0";
   return "৳" + Number(value).toLocaleString("en-IN", { maximumFractionDigits: 0 });
 }
 
@@ -142,6 +142,9 @@ async function refreshNavState() {
   if (authArea) {
     if (user) {
       authArea.innerHTML = `
+        <a href="profile.html" class="icon-btn" title="Profile" aria-label="Profile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </a>
         <a href="orders.html" class="icon-btn" title="My Orders" aria-label="My Orders">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7L12 3 4 7v10l8 4 8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>
         </a>

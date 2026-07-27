@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -27,82 +28,137 @@ public class OrderService {
 
     @Transactional
     public com.ecommerce.app.dto.OrderDto placeOrder(Long userId, OrderRequest request) {
-        log.info("Placing order for userId={} paymentMethod={}", userId, request.getPaymentMethod());
-        Cart cart = cartRepository.findByUser_UserId(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Cart not found for user"));
-
+        log.info("Starting placeOrder: userId={} paymentMethod={}", userId, request.getPaymentMethod());
+        
+        if (userId == null || userId <= 0) {
+            throw new ApiException("Invalid user ID");
+        }
+        
+        Cart cart = cartService.getCart(userId);
+        log.info("Cart retrieved for user {}: items count = {}", userId, cart.getCartItems().size());
+        
         if (cart.getCartItems().isEmpty()) {
             throw new ApiException("Your cart is empty!");
         }
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+        log.info("User found: email={}", user.getEmail());
 
-        Payment payment = Payment.builder().paymentMethod(request.getPaymentMethod()).build();
+        String paymentMethod = normalizePaymentMethod(request.getPaymentMethod());
+        String paymentReference = createPaymentReference(paymentMethod);
+        log.info("Payment method normalized: {} -> {}, reference: {}", request.getPaymentMethod(), paymentMethod, paymentReference);
+        
+        Payment payment = Payment.builder()
+                .paymentMethod(paymentMethod)
+                .paymentReference(paymentReference)
+                .paymentStatus(PaymentStatus.PENDING)
+                .build();
         payment = paymentRepository.save(payment);
+        log.info("Payment record created: paymentId={}", payment.getPaymentId());
 
         Order order = Order.builder()
                 .email(user.getEmail())
                 .orderDate(LocalDate.now())
                 .orderStatus(OrderStatus.PENDING.name())
                 .totalAmount(cart.getTotalPrice())
+            .buildingName(request.getBuildingName())
+            .street(request.getStreet())
+            .city(request.getCity())
+            .state(request.getState())
+            .pincode(request.getPincode())
+            .country(request.getCountry())
                 .payment(payment)
                 .build();
+        log.info("Order entity prepared: email={}, totalAmount={}", user.getEmail(), cart.getTotalPrice());
 
+        int itemsProcessed = 0;
         for (CartItem cartItem : cart.getCartItems()) {
+            if (cartItem == null || cartItem.getProduct() == null) {
+                log.warn("Invalid cart item: {}", cartItem);
+                continue;
+            }
+            
             Product product = cartItem.getProduct();
+            log.info("Processing cart item: productId={}, productName={}, quantity={}, availableStock={}", 
+                product.getProductId(), product.getProductName(), cartItem.getQuantity(), product.getQuantity());
 
             if (product.getQuantity() < cartItem.getQuantity()) {
-                throw new ApiException("Insufficient stock for: " + product.getProductName());
+                throw new ApiException("Insufficient stock for: " + product.getProductName() + 
+                    " (available: " + product.getQuantity() + ", requested: " + cartItem.getQuantity() + ")");
             }
 
             // reduce stock
             product.setQuantity(product.getQuantity() - cartItem.getQuantity());
             productRepository.save(product);
+            log.info("Stock updated for product {}: new stock = {}", product.getProductId(), product.getQuantity());
 
             OrderItem orderItem = OrderItem.builder()
                     .order(order)
                     .product(product)
                     .quantity(cartItem.getQuantity())
-                    .discount(cartItem.getDiscount())
+                    .discount(cartItem.getDiscount() != null ? cartItem.getDiscount() : 0.0)
                     .orderedProductPrice(cartItem.getProductPrice())
                     .build();
 
+                orderItem.setOrder(order);
+
             order.getOrderItems().add(orderItem);
+            itemsProcessed++;
         }
+        log.info("Processed {} cart items", itemsProcessed);
 
         Order savedOrder = orderRepository.save(order);
-        log.info("Order saved id={}", savedOrder.getOrderId());
+        log.info("Order saved to database: orderId={}, itemsCount={}", savedOrder.getOrderId(), savedOrder.getOrderItems().size());
 
         // clear the cart after successful order
         cartService.clearCart(cart);
-
-        // build DTO response including a simple payment slip/instructions
-        List<com.ecommerce.app.dto.OrderItemDto> items = new java.util.ArrayList<>();
-        for (OrderItem oi : savedOrder.getOrderItems()) {
-            items.add(com.ecommerce.app.dto.OrderItemDto.builder()
-                    .orderItemId(oi.getOrderItemId())
-                    .productId(oi.getProduct().getProductId())
-                    .productName(oi.getProduct().getProductName())
-                    .quantity(oi.getQuantity())
-                    .orderedProductPrice(oi.getOrderedProductPrice())
-                    .discount(oi.getDiscount())
-                    .build());
-        }
-
-        String slip;
-        String method = payment.getPaymentMethod();
-        if ("COD".equalsIgnoreCase(method)) {
-            slip = "Cash on Delivery — pay ৳" + String.format("%.2f", savedOrder.getTotalAmount()) + " upon delivery.";
-        } else {
-            // generate a simple payment reference
-            String ref = "PMT" + System.currentTimeMillis();
-            slip = "Please send ৳" + String.format("%.2f", savedOrder.getTotalAmount()) + " via " + method + ".\nReference: " + ref + "\nAfter payment, upload the TXN id in your orders page.";
-        }
+        log.info("Cart cleared for user {}", userId);
 
         com.ecommerce.app.dto.OrderDto dto = toDto(savedOrder);
-
+        log.info("Order DTO created: orderId={}", dto.getOrderId());
         return dto;
+    }
+
+    private String normalizePaymentMethod(String paymentMethod) {
+        if (paymentMethod == null || paymentMethod.isBlank()) {
+            return "COD";
+        }
+        return paymentMethod.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String createPaymentReference(String paymentMethod) {
+        String prefix = "COD".equals(paymentMethod) ? "COD" : paymentMethod;
+        return prefix + "-" + System.currentTimeMillis();
+    }
+
+    private String buildPaymentSlip(Double totalAmount, String paymentMethod, String paymentReference) {
+        String method = normalizePaymentMethod(paymentMethod);
+        if ("COD".equals(method)) {
+            return "Cash on Delivery — pay ৳" + String.format("%.2f", totalAmount) + " upon delivery.";
+        }
+        return "Please send ৳" + String.format("%.2f", totalAmount) + " via " + method + ".\nPayment Reference: " + paymentReference + "\nAfter payment, upload the transaction ID in your orders page.";
+    }
+
+    private String formatShippingAddress(Order order) {
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        if (order.getBuildingName() != null && !order.getBuildingName().isBlank()) {
+            lines.add(order.getBuildingName());
+        }
+        if (order.getStreet() != null && !order.getStreet().isBlank()) {
+            lines.add(order.getStreet());
+        }
+
+        java.util.List<String> cityParts = new java.util.ArrayList<>();
+        if (order.getCity() != null && !order.getCity().isBlank()) cityParts.add(order.getCity());
+        if (order.getState() != null && !order.getState().isBlank()) cityParts.add(order.getState());
+        if (order.getPincode() != null && !order.getPincode().isBlank()) cityParts.add(order.getPincode());
+        if (order.getCountry() != null && !order.getCountry().isBlank()) cityParts.add(order.getCountry());
+        if (!cityParts.isEmpty()) {
+            lines.add(String.join(", ", cityParts));
+        }
+
+        return String.join("\n", lines);
     }
 
     private com.ecommerce.app.dto.OrderItemDto mapItem(OrderItem oi) {
@@ -123,14 +179,9 @@ public class OrderService {
         }
 
         Payment p = savedOrder.getPayment();
-        String slip;
-        String method = p != null ? p.getPaymentMethod() : null;
-        if ("COD".equalsIgnoreCase(method)) {
-            slip = "Cash on Delivery — pay ৳" + String.format("%.2f", savedOrder.getTotalAmount()) + " upon delivery.";
-        } else {
-            String ref = "PMT" + System.currentTimeMillis();
-            slip = "Please send ৳" + String.format("%.2f", savedOrder.getTotalAmount()) + " via " + method + ".\nReference: " + ref;
-        }
+        String method = p != null ? normalizePaymentMethod(p.getPaymentMethod()) : "COD";
+        String paymentReference = p != null && p.getPaymentReference() != null ? p.getPaymentReference() : createPaymentReference(method);
+        String slip = buildPaymentSlip(savedOrder.getTotalAmount(), method, paymentReference);
 
         return com.ecommerce.app.dto.OrderDto.builder()
                 .orderId(savedOrder.getOrderId())
@@ -138,6 +189,12 @@ public class OrderService {
                 .orderDate(savedOrder.getOrderDate())
                 .orderStatus(savedOrder.getOrderStatus())
                 .totalAmount(savedOrder.getTotalAmount())
+            .buildingName(savedOrder.getBuildingName())
+            .street(savedOrder.getStreet())
+            .city(savedOrder.getCity())
+            .state(savedOrder.getState())
+            .pincode(savedOrder.getPincode())
+            .country(savedOrder.getCountry())
                 .paymentMethod(p != null ? p.getPaymentMethod() : null)
                 .paymentSlip(slip)
                 .items(items)
@@ -181,6 +238,11 @@ public class OrderService {
         sb.append("Order ID: ").append(dto.getOrderId()).append("\n");
         sb.append("Date: ").append(dto.getOrderDate()).append("\n");
         sb.append("Email: ").append(dto.getEmail()).append("\n\n");
+        String shippingAddress = formatShippingAddress(o);
+        if (!shippingAddress.isBlank()) {
+            sb.append("Shipping Address:\n");
+            sb.append(shippingAddress).append("\n\n");
+        }
         sb.append("Items:\n");
         for (com.ecommerce.app.dto.OrderItemDto it : dto.getItems()) {
             sb.append("- ").append(it.getProductName()).append(" x").append(it.getQuantity())

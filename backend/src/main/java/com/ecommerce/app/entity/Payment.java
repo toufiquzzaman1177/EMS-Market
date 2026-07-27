@@ -18,4 +18,13 @@ public class Payment {
 
     @Column(name = "payment_method", nullable = false)
     private String paymentMethod; // e.g. COD, CARD, BKASH, NAGAD, SSLCOMMERZ
+
+    @Column(name = "payment_reference")
+    private String paymentReference;
+
+    @Column(name = "payment_status")
+    @Enumerated(EnumType.STRING)
+    @Builder.Default
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 }
+

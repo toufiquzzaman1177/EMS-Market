@@ -18,6 +18,12 @@ public class OrderDto {
     private LocalDate orderDate;
     private String orderStatus;
     private Double totalAmount;
+    private String buildingName;
+    private String street;
+    private String city;
+    private String state;
+    private String pincode;
+    private String country;
     private String paymentMethod;
     private String paymentSlip; // simple text/instructions
     private List<OrderItemDto> items;

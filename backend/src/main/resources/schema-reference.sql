@@ -4,7 +4,7 @@
 -- Run this manually if you don't want Hibernate auto-ddl to create tables
 -- =====================================================================
 
-CREATE DATABASE ecommerce_db;
+CREATE DATABASE ems_db;
 -- \c ecommerce_db
 
 -- ---------------------------------------------------------------------
@@ -106,8 +106,10 @@ CREATE TABLE cart_items (
 -- payments
 -- ---------------------------------------------------------------------
 CREATE TABLE payments (
-    payment_id      BIGSERIAL PRIMARY KEY,
-    payment_method  VARCHAR(255) NOT NULL
+    payment_id        BIGSERIAL PRIMARY KEY,
+    payment_method    VARCHAR(255) NOT NULL,
+    payment_reference VARCHAR(255),
+    payment_status    VARCHAR(50) DEFAULT 'PENDING'
 );
 
 -- ---------------------------------------------------------------------
