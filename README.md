@@ -47,7 +47,7 @@ ecommerce-project/
 ### ধাপ ১: PostgreSQL ইনস্টল থাকতে হবে। এরপর ডাটাবেস তৈরি করুন:
 
 ```sql
-CREATE DATABASE ecommerce_db;
+CREATE DATABASE ems_db;
 ```
 
 ### ধাপ ২: টেবিল তৈরির দুটি উপায়:
@@ -58,15 +58,15 @@ Hibernate নিজে থেকে সব টেবিল বানিয়ে
 
 **অপশন B (ম্যানুয়াল):** `backend/src/main/resources/schema-reference.sql` ফাইলটি psql দিয়ে রান করুন:
 ```bash
-psql -U postgres -d ecommerce_db -f schema-reference.sql
+psql -U postgres -d ems_db -f schema-reference.sql
 ```
 এই ফাইলে sample seed data (roles, categories)-ও আছে।
 
 ### ধাপ ৩: `application.properties`-এ আপনার DB credentials বসান:
 ```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/ecommerce_db
+spring.datasource.url=jdbc:postgresql://localhost:5432/ems_db
 spring.datasource.username=postgres
-spring.datasource.password=আপনার_পাসওয়ার্ড
+spring.datasource.password= HIDE
 ```
 
 ---
@@ -78,7 +78,7 @@ cd backend
 mvn spring-boot:run
 ```
 
-সার্ভার চালু হবে: `http://localhost:8080`
+সার্ভার চালু হবে: `http://localhost:8081`
 
 প্রথমবার রান করার সময় Hibernate টেবিল তৈরি করবে, কিন্তু কোনো ক্যাটাগরি/প্রোডাক্ট থাকবে না।
 নিচের যেকোনো একটি করুন:
